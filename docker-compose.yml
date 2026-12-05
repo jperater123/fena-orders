@@ -1,0 +1,17 @@
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: fena-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fena
+      POSTGRES_PASSWORD: fena_dev_password
+      POSTGRES_DB: fena_orders
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
