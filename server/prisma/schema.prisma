@@ -5,3 +5,23 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum DeliveryCountry {
+  GB
+  IE
+}
+
+enum OrderCurrency {
+  GBP
+  EUR
+}
+
+model Customer {
+  id                   String          @id @default(uuid())
+  name                 String
+  email                String          @unique
+  deliveryCountry      DeliveryCountry
+  orderCurrency        OrderCurrency
+  completedOrdersCount Int             @default(0)
+  abandonedOrdersCount Int             @default(0)
+}
