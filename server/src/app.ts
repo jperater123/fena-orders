@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import { prisma } from "./lib/prisma";
 import { errorHandler } from "./middlewares/error.middleware";
+import productRoutes from "./modules/products/product.routes";
 
 const app = express();
 
@@ -31,6 +32,8 @@ app.get("/health", async (req, res) => {
     });
   }
 });
+
+app.use("/api/products", productRoutes);
 
 app.use(errorHandler);
 
