@@ -44,3 +44,14 @@ model DiscountCoupon {
 
   @@unique([customerId, code])
 }
+
+model Product {
+  id                         String           @id @default(uuid())
+  name                       String
+  shortDescription           String
+  inStock                    Int              @default(0)
+  allowSellingWhenOutOfStock Boolean          @default(false)
+  category                   ProductCategory?
+  gbpMinor                   Int?
+  eurMinor                   Int?
+}
