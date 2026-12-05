@@ -59,3 +59,57 @@ export async function reserveOrderStock(
 
   return { status: "reserved", items: reservations } as const;
 }
+
+// A successful payment keeps the deduction already made by reserveOrderStock.
+export async function settleOrderStock(
+  transaction: Prisma.TransactionClient,
+  orderId: string,
+  outcome: "PAID" | "EXPIRED"
+) {
+  const [order] = await transaction.$queryRaw<Array<{ expiresAt: Date }>>`
+    SELECT "expiresAt"
+    FROM "Order"
+    WHERE "id" = ${orderId} AND "status" = 'PENDING_PAYMENT'
+    FOR UPDATE
+  `;
+  if (!order) {
+    return false;
+  }
+
+  // Read the database clock after acquiring the lock, since another request can delay it.
+  const [{ now }] = await transaction.$queryRaw<Array<{ now: Date }>>`
+    SELECT clock_timestamp() AS "now"
+  `;
+  const isOverdue = order.expiresAt <= now;
+
+  if (outcome === "PAID") {
+    if (isOverdue) return false;
+    await transaction.order.update({
+      where: { id: orderId },
+      data: { status: "PAID", paidAt: now },
+    });
+    return true;
+  }
+
+  if (!isOverdue) return false;
+  await transaction.order.update({
+    where: { id: orderId },
+    data: { status: "EXPIRED", expiredAt: now },
+  });
+
+  // Match the database's product lock ordering used by reservation.
+  const reservations = await transaction.orderItem.groupBy({
+    by: ["productId"],
+    where: { orderId, reservedQuantity: { gt: 0 } },
+    _sum: { reservedQuantity: true },
+    orderBy: { productId: "asc" },
+  });
+  for (const reservation of reservations) {
+    await transaction.product.update({
+      where: { id: reservation.productId },
+      data: { inStock: { increment: reservation._sum.reservedQuantity ?? 0 } },
+    });
+  }
+
+  return true;
+}
