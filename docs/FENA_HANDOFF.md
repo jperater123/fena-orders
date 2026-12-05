@@ -1,0 +1,84 @@
+# Fena Orders — development handoff
+
+Snapshot: December 5, 2026. Deadline: December 11, 2026. Earlier tickets are based on the prior ChatGPT conversation. The checkpoint below records the local verification of FENA-010 and FENA-011. The assessment PDF is authoritative.
+
+## Checkpoint
+FENA-001 through FENA-009 are treated as completed based on previous progress. FENA-010 is verified under the browse-only scope approved by the developer. Quantity selection and cart controls belong with FENA-017. FENA-011 is implemented and verified locally. Start FENA-012 after the developer approves FENA-011.
+
+- FENA-010 already had commit `c7021ae`. Codex fixed an ESLint error in the initial product fetch. Client build and lint passed. Headless Chrome verified the live product list, currency and availability labels, responsive columns, loading, empty results, and recovery after a fetch failure.
+- Codex added the Prisma order models and an additive migration, applied it to the local development database, and ran schema validation, client generation, server type-checking, and migration checks. A rollback-only test confirmed that a two-item order keeps its saved prices and names after changes to the source records. PostgreSQL also rejected invalid quantities, totals, expiration timestamps, and foreign keys.
+- Order lines use their parent order's saved currency. The order stores the applied coupon code as a snapshot. FENA-016 will require at least one line and write the order and its lines together with matching aggregate totals. FENA-013 owns the inventory reservation design.
+
+## Backlog (one ticket at a time)
+
+| Ticket | Task | Completion / acceptance summary |
+|---|---|---|
+| FENA-001 | Project setup | Reported complete; client/server/docs, Git, Docker tooling |
+| FENA-002 | PostgreSQL and Prisma | Reported complete; local DB, Prisma CLI/client aligned, connectivity |
+| FENA-003 | Backend architecture | Reported complete; app/startup split, env, Prisma, errors, health |
+| FENA-004 | Frontend setup | Reported complete; React/Vite/TS/Tailwind/router/API connection |
+| FENA-005 | Customer model | Reported complete; unique email, enums, counters, migration |
+| FENA-006 | Discount coupon model | Reported complete; customer relationship, category nullable, composite unique |
+| FENA-007 | Product model | Reported complete; stock, backorder, optional GBP/EUR integer prices |
+| FENA-008 | Initial database seeding | Reported complete; reusable idempotent seed, 3 customers/5 coupons/7 products |
+| FENA-009 | Product listing API | Endpoint confirmed working; nested priceList, omitted missing prices, sorted |
+| FENA-010 | Product listing interface | Working; verify build/lint/commit, responsive cards and error/retry |
+| FENA-011 | Order and order item models | Persistent order/line relationships, snapshots, lifecycle timestamps, migration |
+| FENA-012 | Customer lookup during checkout | Existing email lookup, useful not-found response, currency/country, no management |
+| FENA-013 | Inventory validation and reservation | Positive quantities, duplicate line handling, atomic stock validation/reservation, backorders, concurrency tests |
+| FENA-014 | Order pricing calculation | Integer minor units, currency-specific prices, correct VAT, deterministic rounding and totals, unit tests |
+| FENA-015 | Coupon validation and application | Ownership, expiry, eligibility, percentage bounds, discount before VAT if confirmed, tests |
+| FENA-016 | Order creation API | Validate payload, backend calculates totals, atomic order/items/reservation, persistent expiresAt, safe errors |
+| FENA-017 | Checkout review interface | Select products/quantities, lookup email, coupon, review breakdown, create order, handle errors |
+| FENA-018 | Payment database model | Persist payment state and identifiers, constraints, migration |
+| FENA-019 | Simulated payment processing | Success/failure, allowed transitions, atomic/idempotent processing, concurrency safety |
+| FENA-020 | Automatic order expiration | Persistent overdue worker, restart recovery, multiple instances safe, release stock once |
+| FENA-021 | Notification database model | Persistent notification/outbox records, unique logical job, attempt/claim/retry fields |
+| FENA-022 | Asynchronous confirmation email worker | Enqueue atomically with success (coordinate with 019), simulated sender, retries, recover stale claims, no payment rollback |
+| FENA-023 | Refund database model | Persist full refund, unique successful refund per order, migration |
+| FENA-024 | Full refund processing | Only paid orders, full amount, transactional idempotence, document restocking |
+| FENA-025 | Order listing API | Return order summaries, statuses, totals, sensible ordering/pagination |
+| FENA-026 | Order details API | Return persisted line snapshots, totals, payment/refund status, allowed actions |
+| FENA-027 | Order management interface | List/detail, simulated payment success/failure and full refund actions, loading/errors/status refresh |
+| FENA-028 | Unit tests | Pricing, rounding, coupon, currency, state rules and edge cases |
+| FENA-029 | API integration tests | Real test database, order workflow, invalid inputs, stock and payment/refund behavior |
+| FENA-030 | Background worker reliability tests | Expiry without browser, restart catch-up, retries, concurrency/races, no duplicate effects |
+| FENA-031 | Production readiness review | Transactions, job durability, scaling, graceful shutdown, config/security/logging, limitations |
+| FENA-032 | Setup and usage documentation | Reproducible local steps for Docker, dependencies, migrations, seeding, app and workers, tests |
+| FENA-033 | Architecture diagram | Show modules, frontend/backend/database, background jobs and boundaries |
+| FENA-034 | Technical decisions and assumptions | Document VAT sources/rounding, coupons, stock, refunds, concurrency, jobs and tradeoffs |
+| FENA-035 | AI-assisted development summary | Actual prompts/examples, generated changes, human review and corrections, test evidence |
+| FENA-036 | Final submission review | Clean repository, reproducible setup, tests, all requirements, GitHub submission |
+
+## Existing schema (inspect actual file before changing)
+- DeliveryCountry enum: GB, IE. OrderCurrency: GBP, EUR. ProductCategory: furniture, electronics.
+- Customer: id String primary key default uuid; name; email unique; deliveryCountry; orderCurrency; completedOrdersCount and abandonedOrdersCount Int default 0; discountCoupons relation.
+- DiscountCoupon: id String primary key default uuid; code; expired Boolean default false; discountPercentage Int; category optional ProductCategory; customerId foreign key; customer relation; unique customerId + code.
+- Product: id String primary key default uuid; name; shortDescription; inStock Int default 0; allowSellingWhenOutOfStock Boolean default false; category nullable; gbpMinor and eurMinor optional Int. API maps flat columns into nested priceList and omits missing prices.
+
+## Seed fixtures
+Seed script `server/prisma/seed.ts`, `npm run db:seed` inside server. Upserts stable IDs with empty updates so repeated runs don't reset stock or counters. Synthetic data, not real customers.
+
+| ID | Email | Country | Currency | Completed / abandoned |
+|---|---|---|---|---|
+| customer-001 | james@example.com | GB | GBP | 3 / 1 |
+| customer-002 | emma@example.com | IE | EUR | 2 / 0 |
+| customer-003 | oliver@example.com | GB | GBP | 0 / 0 |
+
+Coupons: James SAVE10 (10%, all), FURN20 (20%, furniture), EXPIRED15 (15%, all, expired); Emma ELEC15 (15%, electronics), SAVE10 (10%, all); Oliver none.
+
+| Product ID | Name | Category | Stock | Backorder | GBP minor | EUR minor |
+|---|---|---|---:|---|---:|---:|
+| product-001 | Office Chair | furniture | 20 | no | 14999 | 17999 |
+| product-002 | Standing Desk | furniture | 5 | no | 29999 | 34999 |
+| product-003 | Wireless Keyboard | electronics | 30 | no | 4999 | 5999 |
+| product-004 | Gaming Monitor | electronics | 0 | no | 24999 | 28999 |
+| product-005 | Wireless Mouse | electronics | 0 | yes | 2999 | 3499 |
+| product-006 | Desk Mat | null | 15 | no | 1499 | absent |
+| product-007 | USB-C Hub | electronics | 10 | no | absent | 3999 |
+
+## Verification commands
+From root: `docker compose up -d`, `docker ps`, `git status`. From server: `npm run dev`, `npx prisma validate`, `npx prisma migrate dev --name <migration_name>` (only when schema changes), `npx prisma generate`, `npx tsc --noEmit`, `npm run db:seed`, `npx prisma studio`. From client: `npm run dev`, `npm run build`, `npm run lint`. Use separate terminals. Never reset the database without approval. Confirm actual versions and config. Keep `.env` ignored and commit example configs only. Seed file is outside current src-only TypeScript check; successful execution is not full static type checking, so include seed in a separate check later.
+
+## First Codex request
+Read AGENTS.md and docs/FENA_HANDOFF.md, and the original assessment/backlog if present. Inspect the current repository without changing anything first. Verify FENA-010 build/lint and Git status, report any blockers, and propose a small FENA-011 schema plan. Continue one ticket at a time, explain your changes in simple terms, and stop for my approval before moving to FENA-012.

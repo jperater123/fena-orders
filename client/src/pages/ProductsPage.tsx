@@ -7,24 +7,34 @@ function ProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
-  async function loadProducts() {
-    setLoading(true);
-    setError("");
-
-    try {
-      const data = await getProducts();
-      setProducts(data);
-    } catch {
-      setError("Unable to load products. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    let active = true;
+
+    async function loadProducts() {
+      try {
+        const data = await getProducts();
+        if (active) setProducts(data);
+      } catch {
+        if (active) setError("Unable to load products. Please try again.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
     void loadProducts();
-  }, []);
+
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+
+  function retry() {
+    setLoading(true);
+    setError("");
+    setAttempt((previous) => previous + 1);
+  }
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -47,7 +57,7 @@ function ProductsPage() {
           <p className="text-red-600">{error}</p>
 
           <button
-            onClick={loadProducts}
+            onClick={retry}
             className="mt-3 rounded-lg bg-red-600 px-4 py-2 text-sm text-white"
           >
             Try again

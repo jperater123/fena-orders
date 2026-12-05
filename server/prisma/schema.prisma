@@ -21,6 +21,13 @@ enum ProductCategory {
   electronics
 }
 
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAID
+  EXPIRED
+  REFUNDED
+}
+
 model Customer {
   id                   String           @id @default(uuid())
   name                 String
@@ -30,6 +37,7 @@ model Customer {
   completedOrdersCount Int              @default(0)
   abandonedOrdersCount Int              @default(0)
   discountCoupons      DiscountCoupon[]
+  orders               Order[]
 }
 
 model DiscountCoupon {
@@ -54,4 +62,49 @@ model Product {
   category                   ProductCategory?
   gbpMinor                   Int?
   eurMinor                   Int?
+  orderItems                 OrderItem[]
+}
+
+model Order {
+  id                 String          @id @default(uuid())
+  customerId         String
+  customer           Customer        @relation(fields: [customerId], references: [id])
+  customerName       String
+  customerEmail      String
+  deliveryCountry    DeliveryCountry
+  currency           OrderCurrency
+  couponCode         String?
+  subtotalMinor      Int
+  discountMinor      Int
+  vatRateBasisPoints Int
+  vatMinor           Int
+  totalMinor         Int
+  status             OrderStatus     @default(PENDING_PAYMENT)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  expiresAt          DateTime
+  paidAt             DateTime?
+  expiredAt          DateTime?
+  refundedAt         DateTime?
+  items              OrderItem[]
+
+  @@index([customerId])
+  @@index([status, expiresAt])
+}
+
+model OrderItem {
+  id             String  @id @default(uuid())
+  orderId        String
+  order          Order   @relation(fields: [orderId], references: [id])
+  productId      String
+  product        Product @relation(fields: [productId], references: [id])
+  productName    String
+  quantity       Int
+  unitPriceMinor Int
+  discountMinor  Int
+  vatMinor       Int
+  totalMinor     Int
+
+  @@index([orderId])
+  @@index([productId])
 }
