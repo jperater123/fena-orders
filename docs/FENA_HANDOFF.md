@@ -1,13 +1,15 @@
 # Fena Orders — development handoff
 
-Snapshot: December 5, 2026. Deadline: December 11, 2026. Earlier tickets are based on the prior ChatGPT conversation. The checkpoint below records the local verification of FENA-010 and FENA-011. The assessment PDF is authoritative.
+Snapshot: December 5, 2026. Deadline: December 11, 2026. Earlier tickets are based on the prior ChatGPT conversation. The checkpoint below records the local verification of FENA-010 through FENA-012. The assessment PDF is authoritative.
 
 ## Checkpoint
-FENA-001 through FENA-009 are treated as completed based on previous progress. FENA-010 is verified under the browse-only scope approved by the developer. Quantity selection and cart controls belong with FENA-017. FENA-011 is implemented and verified locally. Start FENA-012 after the developer approves FENA-011.
+FENA-001 through FENA-009 are treated as completed based on previous progress. FENA-010 is verified under the browse-only scope approved by the developer. Quantity selection and cart controls belong with FENA-017. FENA-011 and FENA-012 are implemented and verified locally. Start FENA-013 after the developer approves FENA-012.
 
 - FENA-010 already had commit `c7021ae`. Codex fixed an ESLint error in the initial product fetch. Client build and lint passed. Headless Chrome verified the live product list, currency and availability labels, responsive columns, loading, empty results, and recovery after a fetch failure.
 - Codex added the Prisma order models and an additive migration, applied it to the local development database, and ran schema validation, client generation, server type-checking, and migration checks. A rollback-only test confirmed that a two-item order keeps its saved prices and names after changes to the source records. PostgreSQL also rejected invalid quantities, totals, expiration timestamps, and foreign keys.
 - Order lines use their parent order's saved currency. The order stores the applied coupon code as a snapshot. FENA-016 will require at least one line and write the order and its lines together with matching aggregate totals. FENA-013 owns the inventory reservation design.
+- Codex added `POST /api/checkout/customer`, which returns the customer's saved delivery country and currency. Testing found that Prisma's case-insensitive filter treated email punctuation as pattern characters. The service now compares the full address after case normalization. TypeScript and HTTP checks passed for mixed case, whitespace, literal punctuation, invalid input, unknown email and ambiguous matches. Duplicate fixtures were rolled back. Products and health still responded successfully. FENA-016 will reuse the service when creating orders, and FENA-017 will connect the checkout form to the lookup.
+- FENA-013 is in progress. Codex added quantity validation and combined duplicate products before checking stock. The reservation service locks the product rows, checks all lines, and deducts available units from `Product.inStock`. Each order item records the actual hold in `reservedQuantity`. For example, an order for five backorderable units with two available immediately holds two, leaving three to be backordered. The caller must save the lines in the same transaction. The additive migration was applied locally. Tests covered invalid quantities, rejection without partial deductions, backorders, rollback, and two concurrent requests for the last unit. The next checkpoint is committing or releasing the recorded hold as the order changes status.
 
 ## Backlog (one ticket at a time)
 

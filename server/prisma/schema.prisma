@@ -93,17 +93,18 @@ model Order {
 }
 
 model OrderItem {
-  id             String  @id @default(uuid())
-  orderId        String
-  order          Order   @relation(fields: [orderId], references: [id])
-  productId      String
-  product        Product @relation(fields: [productId], references: [id])
-  productName    String
-  quantity       Int
-  unitPriceMinor Int
-  discountMinor  Int
-  vatMinor       Int
-  totalMinor     Int
+  id               String  @id @default(uuid())
+  orderId          String
+  order            Order   @relation(fields: [orderId], references: [id])
+  productId        String
+  product          Product @relation(fields: [productId], references: [id])
+  productName      String
+  quantity         Int
+  reservedQuantity Int     @default(0)
+  unitPriceMinor   Int
+  discountMinor    Int
+  vatMinor         Int
+  totalMinor       Int
 
   @@index([orderId])
   @@index([productId])

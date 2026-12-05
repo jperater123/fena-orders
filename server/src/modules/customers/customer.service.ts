@@ -1,23 +1,25 @@
+import type { Customer } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 
-export async function lookupCheckoutCustomer(input: unknown) {
-  const email = typeof input === "string" ? input.trim().toLowerCase() : "";
+type CheckoutCustomer = Pick<
+  Customer,
+  "id" | "name" | "email" | "deliveryCountry" | "orderCurrency"
+>;
 
-  if (email.length > 254 || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(email)) {
+export async function lookupCheckoutCustomer(input: unknown) {
+  const email = typeof input === "string" ? input.trim() : "";
+
+  const emailPattern = /^[^\s@.]+(?:\.[^\s@.]+)*@[^\s@.]+(?:\.[^\s@.]+)+$/;
+  if (email.length > 254 || !emailPattern.test(email)) {
     return { status: "invalid-email" } as const;
   }
 
-  const customers = await prisma.customer.findMany({
-    where: { email: { equals: email, mode: "insensitive" } },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      deliveryCountry: true,
-      orderCurrency: true,
-    },
-    take: 2,
-  });
+  const customers = await prisma.$queryRaw<CheckoutCustomer[]>`
+    SELECT "id", "name", "email", "deliveryCountry", "orderCurrency"
+    FROM "Customer"
+    WHERE LOWER("email") = LOWER(${email})
+    LIMIT 2
+  `;
 
   const [customer, duplicate] = customers;
   if (!customer) {
