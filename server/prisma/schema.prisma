@@ -16,12 +16,31 @@ enum OrderCurrency {
   EUR
 }
 
+enum ProductCategory {
+  furniture
+  electronics
+}
+
 model Customer {
-  id                   String          @id @default(uuid())
+  id                   String           @id @default(uuid())
   name                 String
-  email                String          @unique
+  email                String           @unique
   deliveryCountry      DeliveryCountry
   orderCurrency        OrderCurrency
-  completedOrdersCount Int             @default(0)
-  abandonedOrdersCount Int             @default(0)
+  completedOrdersCount Int              @default(0)
+  abandonedOrdersCount Int              @default(0)
+  discountCoupons      DiscountCoupon[]
+}
+
+model DiscountCoupon {
+  id                 String           @id @default(uuid())
+  code               String
+  expired            Boolean          @default(false)
+  discountPercentage Int
+  category           ProductCategory?
+
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
+
+  @@unique([customerId, code])
 }
