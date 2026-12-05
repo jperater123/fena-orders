@@ -7,7 +7,7 @@ const STANDARD_VAT_BASIS_POINTS: Record<DeliveryCountry, number> = {
 const BASIS_POINTS_PER_WHOLE = 10_000;
 const MAX_DATABASE_INT = 2_147_483_647;
 
-type PricingItem = {
+export type PricingItem = {
   product: Pick<Product, "id" | "name" | "gbpMinor" | "eurMinor">;
   quantity: number;
   discountPercentage?: number;
