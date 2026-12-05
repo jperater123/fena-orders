@@ -1,4 +1,4 @@
-import type { Customer } from "@prisma/client";
+import type { Customer, Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 
 type CheckoutCustomer = Pick<
@@ -6,7 +6,10 @@ type CheckoutCustomer = Pick<
   "id" | "name" | "email" | "deliveryCountry" | "orderCurrency"
 >;
 
-export async function lookupCheckoutCustomer(input: unknown) {
+export async function lookupCheckoutCustomer(
+  input: unknown,
+  database: Pick<Prisma.TransactionClient, "$queryRaw"> = prisma
+) {
   const email = typeof input === "string" ? input.trim() : "";
 
   const emailPattern = /^[^\s@.]+(?:\.[^\s@.]+)*@[^\s@.]+(?:\.[^\s@.]+)+$/;
@@ -14,7 +17,7 @@ export async function lookupCheckoutCustomer(input: unknown) {
     return { status: "invalid-email" } as const;
   }
 
-  const customers = await prisma.$queryRaw<CheckoutCustomer[]>`
+  const customers = await database.$queryRaw<CheckoutCustomer[]>`
     SELECT "id", "name", "email", "deliveryCountry", "orderCurrency"
     FROM "Customer"
     WHERE LOWER("email") = LOWER(${email})

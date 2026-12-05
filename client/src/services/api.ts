@@ -7,7 +7,10 @@ export async function apiRequest<T>(
   const response = await fetch(`${env.apiUrl}${endpoint}`, options);
 
   if (!response.ok) {
-    throw new Error(`API request failed: ${response.status}`);
+    const error: { message?: unknown } | null = await response.json().catch(() => null);
+    throw new Error(
+      typeof error?.message === "string" ? error.message : `API request failed: ${response.status}`
+    );
   }
 
   return response.json();

@@ -3,10 +3,10 @@ import { normalizeOrderItems } from "./order-items";
 
 type ProductStock = Pick<Product, "id" | "inStock" | "allowSellingWhenOutOfStock">;
 
-// The caller must save the returned lines in this same transaction.
-export async function reserveOrderStock(
+export async function planOrderStock(
   transaction: Prisma.TransactionClient,
-  input: unknown
+  input: unknown,
+  lockProducts = false
 ) {
   const request = normalizeOrderItems(input);
   if (request.status === "invalid-items") {
@@ -15,13 +15,13 @@ export async function reserveOrderStock(
 
   const productIds = request.items.map(({ productId }) => productId);
 
-  // Lock products in a consistent order so overlapping checkouts can wait safely.
+  // When holding stock, lock products in a consistent order across checkouts.
   const products = await transaction.$queryRaw<ProductStock[]>`
     SELECT "id", "inStock", "allowSellingWhenOutOfStock"
     FROM "Product"
     WHERE "id" IN (${Prisma.join(productIds)})
     ORDER BY "id"
-    FOR UPDATE
+    ${lockProducts ? Prisma.sql`FOR UPDATE` : Prisma.empty}
   `;
   const stockByProductId = new Map(products.map((product) => [product.id, product]));
   const reservations: Array<{
@@ -48,7 +48,20 @@ export async function reserveOrderStock(
     });
   }
 
-  for (const { productId, reservedQuantity } of reservations) {
+  return { status: "available", items: reservations } as const;
+}
+
+// The caller must save the returned lines in this same transaction.
+export async function reserveOrderStock(
+  transaction: Prisma.TransactionClient,
+  input: unknown
+) {
+  const plan = await planOrderStock(transaction, input, true);
+  if (plan.status !== "available") {
+    return plan;
+  }
+
+  for (const { productId, reservedQuantity } of plan.items) {
     if (reservedQuantity > 0) {
       await transaction.product.update({
         where: { id: productId },
@@ -57,7 +70,7 @@ export async function reserveOrderStock(
     }
   }
 
-  return { status: "reserved", items: reservations } as const;
+  return { status: "reserved", items: plan.items } as const;
 }
 
 // A successful payment keeps the deduction already made by reserveOrderStock.
@@ -71,6 +84,7 @@ export async function settleOrderStock(
     FROM "Order"
     WHERE "id" = ${orderId} AND "status" = 'PENDING_PAYMENT'
     FOR UPDATE
+    ${outcome === "EXPIRED" ? Prisma.sql`SKIP LOCKED` : Prisma.empty}
   `;
   if (!order) {
     return false;

@@ -28,6 +28,24 @@ enum OrderStatus {
   REFUNDED
 }
 
+enum PaymentStatus {
+  SUCCEEDED
+  FAILED
+  EXPIRED
+  REFUNDED
+}
+
+enum NotificationType {
+  ORDER_CONFIRMATION
+}
+
+enum NotificationStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+}
+
 model Customer {
   id                   String           @id @default(uuid())
   name                 String
@@ -87,6 +105,8 @@ model Order {
   expiredAt          DateTime?
   refundedAt         DateTime?
   items              OrderItem[]
+  payments           Payment[]
+  notification       Notification?
 
   @@index([customerId])
   @@index([status, expiresAt])
@@ -108,4 +128,41 @@ model OrderItem {
 
   @@index([orderId])
   @@index([productId])
+}
+
+model Payment {
+  id             String        @id @default(uuid())
+  orderId        String
+  order          Order         @relation(fields: [orderId], references: [id])
+  amountMinor    Int
+  currency       OrderCurrency
+  status         PaymentStatus
+  idempotencyKey String?
+  attemptedAt    DateTime      @default(now())
+  capturedAt     DateTime?
+  updatedAt      DateTime      @updatedAt
+
+  @@unique([orderId, idempotencyKey])
+  @@index([orderId, attemptedAt])
+}
+
+model Notification {
+  id            String             @id @default(uuid())
+  orderId       String             @unique
+  order         Order              @relation(fields: [orderId], references: [id])
+  recipient     String
+  type          NotificationType   @default(ORDER_CONFIRMATION)
+  status        NotificationStatus @default(PENDING)
+  attemptCount  Int                @default(0)
+  lastAttemptAt DateTime?
+  nextAttemptAt DateTime?          @default(now())
+  lastError     String?
+  claimedAt     DateTime?
+  claimToken    String?
+  sentAt        DateTime?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @default(now()) @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([status, claimedAt])
 }

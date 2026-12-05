@@ -4,6 +4,7 @@ import { prisma } from "./lib/prisma";
 import { errorHandler } from "./middlewares/error.middleware";
 import productRoutes from "./modules/products/product.routes";
 import customerRoutes from "./modules/customers/customer.routes";
+import orderRoutes from "./modules/orders/order.routes";
 
 const app = express();
 
@@ -36,6 +37,7 @@ app.get("/health", async (req, res) => {
 
 app.use("/api/products", productRoutes);
 app.use("/api/checkout", customerRoutes);
+app.use("/api/orders", orderRoutes);
 
 app.use(errorHandler);
 
