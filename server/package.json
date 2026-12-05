@@ -4,9 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "postinstall": "prisma skills sync || exit 0"
-  },
+  "dev": "tsx watch src/index.ts",
+  "db:seed": "tsx prisma/seed.ts"
+},
   "keywords": [],
   "author": "",
   "license": "ISC",
