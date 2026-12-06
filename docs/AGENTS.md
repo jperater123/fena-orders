@@ -4,7 +4,7 @@
 Build the Orders module for the Fena full-stack engineering assessment, due December 11, 2026. The developer is learning backend architecture and wants spec-driven, incremental work. Continue from the existing repository; do not rebuild it. Read `docs/Fena_Orders_Spec_Driven_Backlog.pdf` (or the companion `docs/FENA_HANDOFF.md`) and the original assessment if available. The original assessment overrides this handoff if there is a discrepancy.
 
 - Start by inspecting the repository, package versions, Prisma config/schema, migrations, current Git status and existing code. Do not assume the handoff perfectly matches disk.
-- Current checkpoint: FENA-010 product listing works after fixing a missing currency utility. Its final build/lint/commit were instructed but not explicitly confirmed. Verify these before starting FENA-011. Do not discard uncommitted work.
+- Use the [handoff checkpoint](FENA_HANDOFF.md#checkpoint) for current ticket status and verification details. Preserve uncommitted work.
 - Work on exactly one ticket at a time. Before edits, briefly explain the objective, planned files, and any important decisions. Make small coherent changes, explain the code in plain language, run relevant checks, report results and stop for user approval before starting the next ticket. Do not automatically commit unless the user asks. Never claim a test passed without running it.
 - Prefer simple, readable TypeScript and maintain existing conventions. Avoid unnecessary dependencies, sweeping refactors, premature abstractions, and microservices. Ask before destructive commands, database resets, major upgrades, or changes outside the ticket.
 - Use AI openly as required by the assessment. Record actual AI-assisted changes, review, tests and corrections for FENA-035. Do not fabricate evidence or experience.
@@ -14,15 +14,15 @@ Repository root: `/Users/apet/Documents/dev/fena-orders` (local Mac). `client/`,
 
 - Client: React, Vite, TypeScript, Tailwind CSS v4 with Vite plugin, React Router v7, ESLint. `npm run dev` in client, usually port 5173. `npm run build`, `npm run lint`.
 - Server: Express, TypeScript, tsx, cors, dotenv, PostgreSQL + Prisma 7.10.1 (CLI and client), @prisma/adapter-pg v7, pg. `npm run dev` in server, port 5001. `npx tsc --noEmit` in server.
-- PostgreSQL 17 in Docker Compose, container `fena-postgres`, port 5432, database `fena_orders`. Local development credentials are in the environment example / compose file. Do not expose real secrets or commit `.env` files.
-- Run Prisma commands from **server/**, not repository root. Root `npx prisma` previously selected incompatible Prisma 8 RC. Do not upgrade Prisma or replace the working config. Existing config was named `prisma7.config.ts`; inspect it and actual CLI behavior. Client generation was to `node_modules/@prisma/client`; shared client uses the PG adapter.
+- PostgreSQL 17 in Docker Compose, container `fena-postgres`, address `127.0.0.1:5432`, database `fena_orders`. Local development credentials are in the example environment and Compose file. Keep runtime `.env` files out of Git.
+- Run Prisma commands from **server/** with the installed CLI. It loads `prisma7.config.ts` and generates the Prisma Client in `node_modules/@prisma/client`. The shared client uses the PostgreSQL adapter. Use `npx prisma migrate deploy` to apply existing migrations and `npm run db:seed` to insert missing sample fixtures.
 - macOS AirTunes/Control Center occupies port 5000; keep backend on 5001. Do not kill the macOS service.
 - TypeScript server config uses NodeNext module and moduleResolution (legacy `node` was removed in installed TS). Preserve working package/module conventions.
 
 ## Architecture
-Modular monolith: route -> controller -> service -> Prisma/PostgreSQL. `server/src/app.ts` configures Express, `index.ts` connects and starts it, `config/env.ts` centralizes environment, `lib/prisma.ts` exports shared client, `middlewares/error.middleware.ts` handles errors. Modules in `src/modules/`, workers in `src/workers/`, helpers in `src/utils/`. Root GET and GET `/health` exist; health queries database and returns 200 or 503. Register new routes before error middleware. Extend error handling for expected business/validation errors; avoid exposing internal details.
+The modular monolith follows route → controller → service → Prisma/PostgreSQL. `server/src/app.ts` configures Express and routes. `index.ts` verifies the database connection, starts the server and background workers, and coordinates shutdown. Shared configuration and Prisma live under `src/config/` and `src/lib/`. The API uses explicit input validation and centralized error handling. `GET /health` checks PostgreSQL and returns 200 or 503. Register new routes before the error middleware and keep internal details out of responses.
 
-Frontend: `src/pages/`, `components/`, `services/`, `types/`, `utils/`, `hooks/`, `layouts/`, `config/`. `main.tsx` wraps BrowserRouter; `App.tsx` defines nested routes using `MainLayout` and Outlet. `/` products, `/checkout` placeholder, `/orders` placeholder, wildcard not found. `config/env.ts` reads VITE_API_URL (default http://localhost:5001). `services/api.ts` provides generic `apiRequest<T>` using fetch; currently throws generic errors on non-OK responses. Product service fetches `/api/products`; ProductCard renders both currencies and stock status; ProductsPage handles loading/error/retry/empty and grid. Currency helper `src/utils/currency.ts` formats integer minor units via Intl.NumberFormat. No cart/order selection yet.
+The frontend uses React Router and a shared layout. `/` browses the product catalog, `/checkout` handles product selection and quantities, and `/orders` and `/orders/:id` show and manage saved orders. The wildcard route shows a not-found page. The generic `apiRequest<T>` helper uses `VITE_API_URL` and surfaces server error messages when available. The UI formats integer minor units with `Intl.NumberFormat`.
 
 ## Business requirements and guardrails
 - Existing customers and products are provided as structures; seed initial records. No registration, authentication, customer management or product management required.
@@ -36,7 +36,6 @@ Frontend: `src/pages/`, `components/`, `services/`, `types/`, `utils/`, `hooks/`
 - Order list/detail, status and relevant actions. No cloud provisioning, actual email provider, or deployment required.
 - Automated tests for calculations, coupons, stock, API, payment/expiry/refund races, worker retries/restarts. Document production readiness and known limitations honestly.
 
-## Next ticket: FENA-011
-Design and implement Order and OrderItem models. First inspect original requirements and existing schema. Plan state transitions and snapshot fields, customer/product relations, currency and delivery country snapshots, timestamps including expiresAt, integer amounts, quantity and any reservation accounting needed later. Keep payment/refund/notification implementation for their own tickets, but ensure schema can accommodate them. Avoid hard-coding unreviewed policies. Validate/format schema, create non-destructive migration, generate client, verify tables and TypeScript. Explain decisions and stop before FENA-012. If FENA-010 checks are not complete, finish those first with user approval.
+## Reference documentation
 
-See `docs/FENA_HANDOFF.md` for remaining backlog, existing data and acceptance checks.
+See the [root README](../README.md) for setup and examples and the [handoff](FENA_HANDOFF.md) for the current checkpoint, remaining tickets, seed fixtures, and verification history.

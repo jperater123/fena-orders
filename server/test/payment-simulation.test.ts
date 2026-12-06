@@ -108,9 +108,11 @@ test("POST /api/orders/:orderId/payments/simulate against PostgreSQL", async (co
       assert.equal(paid.notification?.recipient, email);
       assert.equal(paid.notification?.createdAt.toISOString(), paid.paidAt?.toISOString());
       assert.equal(paid.notification?.type, "ORDER_CONFIRMATION");
-      assert.equal(paid.notification?.status, "PENDING");
-      assert.equal(paid.notification?.attemptCount, 0);
-      assert.equal(paid.notification?.nextAttemptAt?.toISOString(), paid.paidAt?.toISOString());
+      // A running delivery worker can claim the job as soon as payment commits.
+      if (paid.notification.attemptCount === 0) {
+        assert.equal(paid.notification.status, "PENDING");
+        assert.equal(paid.notification.nextAttemptAt?.toISOString(), paid.paidAt?.toISOString());
+      }
       assert.equal(successes[0].body.data.payment.capturedAt, paid.paidAt?.toISOString());
       assert.equal(await stock(), heldStock);
 
@@ -163,7 +165,9 @@ test("POST /api/orders/:orderId/payments/simulate against PostgreSQL", async (co
     await context.test("rolls back the capture if the confirmation job cannot be queued", async () => {
       const order = await newOrder();
       const heldStock = await stock();
-      await prisma.notification.create({ data: { orderId: order.id, recipient: email } });
+      await prisma.notification.create({
+        data: { orderId: order.id, recipient: email, nextAttemptAt: new Date(Date.now() + 60_000) },
+      });
 
       await assert.rejects(simulatePayment(order.id, "success", "failed-write"), {
         code: "P2002",

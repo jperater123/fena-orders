@@ -5,7 +5,10 @@
   "main": "index.js",
   "scripts": {
   "dev": "tsx watch src/index.ts",
-  "db:seed": "tsx prisma/seed.ts"
+  "db:seed": "tsx prisma/seed.ts",
+  "test:unit": "node --import tsx --test test/checkout-rules.test.ts test/order-pricing.test.ts",
+  "test:integration": "node --import tsx test/run-api-integration.ts",
+  "test:workers": "node --import tsx --test test/notification-worker.test.ts test/order-expiry.test.ts"
 },
   "keywords": [],
   "author": "",

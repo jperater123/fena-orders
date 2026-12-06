@@ -1,4 +1,4 @@
-import type { Prisma, Product } from "@prisma/client";
+import type { DiscountCoupon, Prisma, Product } from "@prisma/client";
 import type { PricingItem } from "./order-pricing.service";
 
 type CouponItem = {
@@ -40,6 +40,13 @@ export async function applyOrderCoupon(
     } as const;
   }
 
+  return applyCouponRules(coupon, items);
+}
+
+export function applyCouponRules(
+  coupon: Pick<DiscountCoupon, "code" | "expired" | "category" | "discountPercentage">,
+  items: readonly CouponItem[]
+) {
   if (coupon.expired) {
     return { status: "coupon-expired", message: "That coupon has expired." } as const;
   }

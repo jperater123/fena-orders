@@ -1,7 +1,16 @@
 import { Prisma, type Product } from "@prisma/client";
 import { normalizeOrderItems } from "./order-items";
+import { paymentDeadlinePassed } from "./order-lifecycle";
 
 type ProductStock = Pick<Product, "id" | "inStock" | "allowSellingWhenOutOfStock">;
+
+export function getStockHold(product: Omit<ProductStock, "id">, quantity: number) {
+  const availableQuantity = Math.max(0, product.inStock);
+  if (quantity > availableQuantity && !product.allowSellingWhenOutOfStock) {
+    return { status: "insufficient-stock", availableQuantity } as const;
+  }
+  return { status: "available", reservedQuantity: Math.min(quantity, availableQuantity) } as const;
+}
 
 export async function planOrderStock(
   transaction: Prisma.TransactionClient,
@@ -36,15 +45,15 @@ export async function planOrderStock(
       return { status: "product-not-found", productId } as const;
     }
 
-    const availableQuantity = Math.max(0, product.inStock);
-    if (quantity > availableQuantity && !product.allowSellingWhenOutOfStock) {
-      return { status: "insufficient-stock", productId, availableQuantity } as const;
+    const hold = getStockHold(product, quantity);
+    if (hold.status === "insufficient-stock") {
+      return { ...hold, productId } as const;
     }
 
     reservations.push({
       productId,
       quantity,
-      reservedQuantity: Math.min(quantity, availableQuantity),
+      reservedQuantity: hold.reservedQuantity,
     });
   }
 
@@ -94,7 +103,7 @@ export async function settleOrderStock(
   const [{ now }] = await transaction.$queryRaw<Array<{ now: Date }>>`
     SELECT clock_timestamp() AS "now"
   `;
-  const isOverdue = order.expiresAt <= now;
+  const isOverdue = paymentDeadlinePassed(order.expiresAt, now);
 
   if (outcome === "PAID") {
     if (isOverdue) return false;

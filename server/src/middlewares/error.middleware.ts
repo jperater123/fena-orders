@@ -1,4 +1,5 @@
-import { Request, Response, NextFunction } from "express";
+import type { Request, Response, NextFunction } from "express";
+import { logFailure } from "../lib/log";
 
 export function errorHandler(
   error: Error,
@@ -6,6 +7,11 @@ export function errorHandler(
   res: Response,
   next: NextFunction
 ) {
+  if (res.headersSent) {
+    next(error);
+    return;
+  }
+
   const errorType = (error as Error & { type?: string })?.type;
 
   if (errorType === "entity.parse.failed") {
@@ -24,7 +30,10 @@ export function errorHandler(
     return;
   }
 
-  console.error(error);
+  logFailure("http_request_failed", error, {
+    requestId: String(res.getHeader("X-Request-Id")),
+    method: req.method,
+  });
 
   res.status(500).json({
     success: false,

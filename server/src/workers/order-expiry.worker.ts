@@ -1,10 +1,11 @@
 import type { PrismaClient } from "@prisma/client";
+import { logFailure } from "../lib/log";
 import { settleOrderStock } from "../modules/orders/order-inventory.service";
 
 const POLL_INTERVAL_MS = 5_000;
 const BATCH_SIZE = 50;
 
-async function expireOverdueOrders(database: PrismaClient) {
+async function expireOverdueOrders(database: PrismaClient, shouldStop: () => boolean) {
   const overdue = await database.$queryRaw<Array<{ id: string }>>`
     SELECT "id"
     FROM "Order"
@@ -15,6 +16,7 @@ async function expireOverdueOrders(database: PrismaClient) {
   `;
 
   for (const { id } of overdue) {
+    if (shouldStop()) break;
     try {
       await database.$transaction(async (transaction) => {
         const expired = await settleOrderStock(transaction, id, "EXPIRED");
@@ -39,7 +41,7 @@ async function expireOverdueOrders(database: PrismaClient) {
         });
       });
     } catch (error) {
-      console.error(`Unable to expire order ${id}:`, error);
+      logFailure("order_expiry_failed", error, { orderId: id });
     }
   }
 }
@@ -49,12 +51,13 @@ export function startOrderExpiryWorker(
   intervalMs = POLL_INTERVAL_MS
 ) {
   let running: Promise<void> | undefined;
+  let stopped = false;
 
   function scan() {
-    if (running) return;
+    if (running || stopped) return;
 
-    running = expireOverdueOrders(database)
-      .catch((error) => console.error("Order expiry scan failed:", error))
+    running = expireOverdueOrders(database, () => stopped)
+      .catch((error) => logFailure("order_expiry_scan_failed", error))
       .finally(() => { running = undefined; });
   }
 
@@ -62,6 +65,7 @@ export function startOrderExpiryWorker(
   scan();
 
   return async function stop() {
+    stopped = true;
     clearInterval(timer);
     await running;
   };

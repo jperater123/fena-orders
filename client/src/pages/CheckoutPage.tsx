@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { Link } from "react-router-dom";
 import CheckoutSummary from "../components/CheckoutSummary";
 import { previewCheckout, submitCheckout } from "../services/order.service";
 import { getProducts } from "../services/product.service";
@@ -139,9 +140,10 @@ function CheckoutPage() {
           </p>
         </div>
         <CheckoutSummary summary={created} />
-        <button type="button" className={`mt-6 ${secondaryButtonClass}`} onClick={startAnotherOrder}>
-          Start another order
-        </button>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link to={`/orders/${encodeURIComponent(created.id)}`} className={primaryButtonClass}>View order</Link>
+          <button type="button" className={secondaryButtonClass} onClick={startAnotherOrder}>Start another order</button>
+        </div>
       </section>
     );
   }

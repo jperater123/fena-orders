@@ -35,6 +35,11 @@ enum PaymentStatus {
   REFUNDED
 }
 
+enum RefundStatus {
+  SUCCEEDED
+  FAILED
+}
+
 enum NotificationType {
   ORDER_CONFIRMATION
 }
@@ -44,6 +49,13 @@ enum NotificationStatus {
   PROCESSING
   SENT
   FAILED
+}
+
+enum NotificationAttemptStatus {
+  PROCESSING
+  SENT
+  FAILED
+  CLAIM_EXPIRED
 }
 
 model Customer {
@@ -106,6 +118,7 @@ model Order {
   refundedAt         DateTime?
   items              OrderItem[]
   payments           Payment[]
+  refunds            Refund[]
   notification       Notification?
 
   @@index([customerId])
@@ -141,28 +154,62 @@ model Payment {
   attemptedAt    DateTime      @default(now())
   capturedAt     DateTime?
   updatedAt      DateTime      @updatedAt
+  refunds        Refund[]
 
   @@unique([orderId, idempotencyKey])
+  @@unique([id, orderId, amountMinor, currency])
   @@index([orderId, attemptedAt])
 }
 
+model Refund {
+  id             String        @id @default(uuid())
+  orderId        String
+  order          Order         @relation(fields: [orderId], references: [id])
+  paymentId      String
+  payment        Payment       @relation(fields: [paymentId, orderId, amountMinor, currency], references: [id, orderId, amountMinor, currency], onUpdate: Restrict)
+  amountMinor    Int
+  currency       OrderCurrency
+  status         RefundStatus
+  idempotencyKey String
+  createdAt      DateTime      @default(now())
+  processedAt    DateTime
+
+  @@unique([orderId, idempotencyKey])
+  @@index([paymentId])
+  @@index([orderId, createdAt])
+}
+
 model Notification {
-  id            String             @id @default(uuid())
-  orderId       String             @unique
-  order         Order              @relation(fields: [orderId], references: [id])
+  id            String                @id @default(uuid())
+  orderId       String                @unique
+  order         Order                 @relation(fields: [orderId], references: [id])
   recipient     String
-  type          NotificationType   @default(ORDER_CONFIRMATION)
-  status        NotificationStatus @default(PENDING)
-  attemptCount  Int                @default(0)
+  type          NotificationType      @default(ORDER_CONFIRMATION)
+  status        NotificationStatus    @default(PENDING)
+  attemptCount  Int                   @default(0)
   lastAttemptAt DateTime?
-  nextAttemptAt DateTime?          @default(now())
+  nextAttemptAt DateTime?             @default(now())
   lastError     String?
   claimedAt     DateTime?
   claimToken    String?
   sentAt        DateTime?
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @default(now()) @updatedAt
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @default(now()) @updatedAt
+  attempts      NotificationAttempt[]
 
   @@index([status, nextAttemptAt])
   @@index([status, claimedAt])
+}
+
+model NotificationAttempt {
+  id             String                    @id @default(uuid())
+  notificationId String
+  notification   Notification              @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  number         Int
+  status         NotificationAttemptStatus @default(PROCESSING)
+  startedAt      DateTime
+  finishedAt     DateTime?
+  error          String?
+
+  @@unique([notificationId, number])
 }

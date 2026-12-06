@@ -219,4 +219,36 @@ test("background order expiry against an isolated PostgreSQL schema", async (con
       await stop();
     }
   });
+
+  await context.test("rolls back an incomplete expiry and recovers on a later scan", async (subtest) => {
+    const order = await createOrder(expiredDeadline());
+    const failedWrite = Promise.withResolvers<void>();
+    subtest.mock.method(console, "error", (message: string) => {
+      const record = JSON.parse(message);
+      if (record.event === "order_expiry_failed" && record.orderId === order.id) {
+        failedWrite.resolve();
+      }
+    });
+    await admin.query(`
+      ALTER TABLE "Payment" ADD CONSTRAINT expiry_test_block_write
+      CHECK ("status" <> 'EXPIRED') NOT VALID
+    `);
+    const stop = startWorker(connectWorker());
+    try {
+      await Promise.race([
+        failedWrite.promise,
+        delay(4_000, undefined, { ref: false }).then(() => { throw new Error("Expected a failed expiry write."); }),
+      ]);
+      assert.equal((await readOrder(order.id)).status, "PENDING_PAYMENT");
+      assert.equal((await readOrder(order.id)).payments.length, 0);
+      assert.equal(await stock(order.productId), 0);
+      await admin.query('ALTER TABLE "Payment" DROP CONSTRAINT expiry_test_block_write');
+      await waitForExpired(database, order.id);
+      assert.equal((await readOrder(order.id)).payments.length, 1);
+      assert.equal(await stock(order.productId), 2);
+    } finally {
+      await stop();
+      await admin.query('ALTER TABLE "Payment" DROP CONSTRAINT IF EXISTS expiry_test_block_write');
+    }
+  });
 });

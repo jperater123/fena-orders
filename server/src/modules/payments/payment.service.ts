@@ -1,6 +1,7 @@
 import type { Order, Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { settleOrderStock } from "../orders/order-inventory.service";
+import { paymentEligibility } from "../orders/order-lifecycle";
 
 type PaymentOrder = Pick<
   Order,
@@ -74,18 +75,15 @@ export async function simulatePayment(
       return { orderId, orderStatus: order.status, payment: previous, replayed: true };
     }
 
-    if (order.status === "EXPIRED") {
-      throw new PaymentSimulationError(409, "order-expired", "The payment deadline has passed.");
-    }
-    if (order.status !== "PENDING_PAYMENT") {
-      throw new PaymentSimulationError(409, "order-not-payable", "This order is no longer payable.");
-    }
-
     const [{ attemptedAt }] = await transaction.$queryRaw<Array<{ attemptedAt: Date }>>`
       SELECT clock_timestamp() AS "attemptedAt"
     `;
-    if (order.expiresAt <= attemptedAt) {
+    const eligibility = paymentEligibility(order, attemptedAt);
+    if (eligibility === "expired") {
       throw new PaymentSimulationError(409, "order-expired", "The payment deadline has passed.");
+    }
+    if (eligibility === "not-payable") {
+      throw new PaymentSimulationError(409, "order-not-payable", "This order is no longer payable.");
     }
 
     const attempt = {
