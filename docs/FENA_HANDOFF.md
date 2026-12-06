@@ -3,7 +3,7 @@
 Updated December 6, 2026. The assessment deadline is December 11, 2026. The assessment PDF is authoritative. This handoff records the original implementation, later changes, and verification.
 
 ## Checkpoint
-The retrospective audit verified FENA-001 through FENA-010 against the running app and a disposable database. The internal backlog gaps are listed below. FENA-010 is verified under the approved browse-only scope. FENA-011 through FENA-035 are complete and verified locally. Start FENA-036 after developer approval.
+The retrospective audit verified FENA-001 through FENA-010 against the running app and a disposable database. The internal backlog gaps are listed below. FENA-010 is verified under the approved browse-only scope. FENA-011 through FENA-036 are complete.
 
 - FENA-010 already had commit `c7021ae`. Codex fixed an ESLint error in the initial product fetch. Client build and lint passed. Headless Chrome verified the live product list, currency and availability labels, responsive columns, loading, empty results, and recovery after a fetch failure.
 - Codex added the Prisma order models and an additive migration, applied it to the local development database, and ran schema validation, client generation, server type-checking, and migration checks. A rollback-only test confirmed that a two-item order keeps its saved prices and names after changes to the source records. PostgreSQL also rejected invalid quantities, totals, expiration timestamps, and foreign keys.
@@ -32,6 +32,7 @@ The retrospective audit verified FENA-001 through FENA-010 against the running a
 - For FENA-033, Codex added [architecture diagrams](../README.md#architecture) for the local app, order lifecycle, data relationships, and proposed production deployment. All four Mermaid diagrams rendered. The local diagram was checked against the API, worker startup, schema, and healthy PostgreSQL connection.
 - For FENA-034, Codex documented the technical decisions and business assumptions, checked them against the assessment, implementation, and official VAT references, and refreshed the reviewer PDF with a link to the guide. The pricing example matched the calculator. The unit, API integration, and worker suites passed with 53 reported tests in total. [Technical decisions and assumptions](TECHNICAL_DECISIONS.md)
 - For FENA-035, Codex summarized how ChatGPT and Codex were used and verified the examples against the conversation, code, and handoff. The README and reviewer PDF link to the summary. The unit, API integration, and worker suites passed with 53 reported tests in total. [AI-assisted development](AI_ASSISTED_DEVELOPMENT.md)
+- For FENA-036, Codex verified public GitHub access with a fresh clone. Clean installs, PostgreSQL migrations, seeding, TypeScript, client lint and build, and all 53 reported unit, API integration, and worker tests passed. API and Chrome walkthroughs verified checkout, payment failure and success, confirmation delivery, and a full refund. The credential scan found no tracked runtime environment files or matches for common token and private-key formats. With developer approval, the submission stopped tracking generated Prisma editor skills and their lockfile. The local copies were retained.
 
 ## Production readiness and recovery
 

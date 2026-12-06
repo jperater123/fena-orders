@@ -5,3 +5,11 @@ node_modules/
 dist/
 coverage/
 .DS_Store
+
+# Locally installed Prisma editor skills
+/server/.agents/skills/
+/server/.claude/skills/
+/server/.cursor/skills/
+/server/.devin/skills/
+/server/.windsurf/skills/
+/server/skills-lock.json
